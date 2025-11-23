@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Login - Secure Student Management</title>
+
+  <style>
+    body {
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: #f2f4f8;
+      margin: 0;
+      padding: 0;
+    }
+
+    h1 {
+      text-align: center;
+      padding: 20px;
+      background: #4a90e2;
+      color: white;
+      margin: 0;
+    }
+
+    .container {
+      max-width: 400px;
+      margin: 60px auto;
+      background: white;
+      padding: 25px;
+      border-radius: 12px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+    }
+
+    h2 {
+      margin-top: 0;
+      color: #4a90e2;
+      text-align: center;
+    }
+
+    label {
+      display: block;
+      margin-top: 10px;
+      font-weight: 600;
+    }
+
+    input {
+      width: 100%;
+      padding: 10px;
+      margin-top: 4px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+
+    button {
+      background: #4a90e2;
+      color: white;
+      border: none;
+      padding: 10px 16px;
+      margin-top: 15px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      width: 100%;
+    }
+
+    button:hover {
+      background: #357ab7;
+    }
+
+    #loginStatus {
+      margin-top: 10px;
+      font-size: 13px;
+      color: #555;
+      text-align: center;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>Secure Student Management System</h1>
+
+  <div class="container">
+    <h2>Admin Login</h2>
+
+    <form id="loginForm">
+      <label>Username:</label>
+      <input type="text" id="loginUsername" required />
+
+      <label>Password:</label>
+      <input type="password" id="loginPassword" required />
+
+      <button type="submit">Login</button>
+    </form>
+
+    <p id="loginStatus">Please login to continue</p>
+  </div>
+
+  <script>
+    alert("Login page loaded ✔");
+
+    var loginForm = document.getElementById("loginForm");
+    var loginUsername = document.getElementById("loginUsername");
+    var loginPassword = document.getElementById("loginPassword");
+    var loginStatus = document.getElementById("loginStatus");
+
+    loginForm.onsubmit = async function (e) {
+      e.preventDefault();
+
+      try {
+        var res = await fetch("/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            username: loginUsername.value,
+            password: loginPassword.value
+          })
+        });
+
+        if (!res.ok) {
+          loginStatus.textContent = "Invalid username or password";
+          alert("Login failed");
+          return;
+        }
+
+        var data = await res.json();
+        // save token in localStorage
+        localStorage.setItem("jwtToken", data.token);
+
+        loginStatus.textContent = "Login success! Redirecting...";
+        // go to admin page
+        window.location.href = "/admin.html";
+
+      } catch (err) {
+        console.error(err);
+        alert("Login error");
+      }
+    };
+  </script>
+</body>
+</html>

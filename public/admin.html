@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Admin - Secure Student Management</title>
+
+  <style>
+    body {
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: #f2f4f8;
+      margin: 0;
+      padding: 0;
+    }
+
+    h1 {
+      text-align: center;
+      padding: 20px;
+      background: #4a90e2;
+      color: white;
+      margin: 0;
+    }
+
+    .container {
+      max-width: 1000px;
+      margin: 20px auto;
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    #welcomeText {
+      font-weight: 600;
+      color: #333;
+    }
+
+    button {
+      background: #4a90e2;
+      color: white;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    button:hover {
+      background: #357ab7;
+    }
+
+    #logoutBtn {
+      background: #e74c3c;
+    }
+
+    #logoutBtn:hover {
+      background: #c0392b;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 15px;
+    }
+
+    th, td {
+      padding: 8px;
+      border-bottom: 1px solid #ddd;
+      text-align: left;
+    }
+
+    th {
+      background: #4a90e2;
+      color: white;
+    }
+
+    tr:hover {
+      background: #f7f9fc;
+    }
+
+    .actions button {
+      padding: 4px 8px;
+      font-size: 12px;
+      margin-right: 4px;
+    }
+
+    #searchInput {
+      width: 260px;
+      padding: 8px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+
+    form {
+      margin-top: 15px;
+      max-width: 400px;
+    }
+
+    label {
+      display: block;
+      margin-top: 8px;
+      font-weight: 600;
+    }
+
+    input {
+      width: 100%;
+      padding: 8px;
+      margin-top: 4px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+
+    #infoText {
+      font-size: 12px;
+      color: #555;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>Admin Panel - Students</h1>
+
+  <div class="container">
+    <div class="top-bar">
+      <div id="welcomeText">Welcome, Admin</div>
+      <div>
+        <button id="logoutBtn">Logout</button>
+      </div>
+    </div>
+
+    <div>
+      <input type="text" id="searchInput" placeholder="Search by name or department" />
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>First</th>
+          <th>Last</th>
+          <th>Email</th>
+          <th>Dept</th>
+          <th>DOB</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="studentsBody"></tbody>
+    </table>
+
+    <p id="infoText"></p>
+
+    <h3 id="formTitle">Add / Edit Student</h3>
+
+    <form id="studentForm">
+      <input type="hidden" id="studentId" />
+
+      <label>First Name:</label>
+      <input type="text" id="firstName" required />
+
+      <label>Last Name:</label>
+      <input type="text" id="lastName" required />
+
+      <label>Email:</label>
+      <input type="email" id="email" required />
+
+      <label>Department:</label>
+      <input type="text" id="department" />
+
+      <label>DOB (YYYY-MM-DD):</label>
+      <input type="text" id="dob" placeholder="2002-05-10" />
+
+      <button type="submit">Save</button>
+      <button type="button" id="resetBtn">Clear</button>
+    </form>
+  </div>
+
+  <script>
+    alert("Admin page loaded ✔");
+
+    var api = "/secure/students";
+
+    var token = localStorage.getItem("jwtToken");
+    if (!token) {
+      alert("Not logged in. Redirecting to login page.");
+      window.location.href = "/";
+    }
+
+    var logoutBtn = document.getElementById("logoutBtn");
+    var welcomeText = document.getElementById("welcomeText");
+
+    var studentsBody = document.getElementById("studentsBody");
+    var form = document.getElementById("studentForm");
+    var formTitle = document.getElementById("formTitle");
+    var resetBtn = document.getElementById("resetBtn");
+    var searchInput = document.getElementById("searchInput");
+    var infoText = document.getElementById("infoText");
+
+    var idInput = document.getElementById("studentId");
+    var firstNameInput = document.getElementById("firstName");
+    var lastNameInput = document.getElementById("lastName");
+    var emailInput = document.getElementById("email");
+    var departmentInput = document.getElementById("department");
+    var dobInput = document.getElementById("dob");
+
+    var allStudents = [];
+
+    function authReq(options) {
+      if (!options.headers) {
+        options.headers = {};
+      }
+      options.headers["Authorization"] = "Bearer " + token;
+      return options;
+    }
+
+    async function loadStudents() {
+      try {
+        var res = await fetch(api, authReq({ method: "GET" }));
+        if (!res.ok) {
+          alert("Failed to load students. Maybe token expired.");
+          window.location.href = "/";
+          return;
+        }
+        allStudents = await res.json();
+        renderStudents(allStudents);
+      } catch (err) {
+        console.error(err);
+        alert("Error loading students");
+      }
+    }
+
+    function renderStudents(list) {
+      studentsBody.innerHTML = "";
+
+      for (var i = 0; i < list.length; i++) {
+        var s = list[i];
+        var tr = document.createElement("tr");
+        var html = "";
+
+        html += "<td>" + s.id + "</td>";
+        html += "<td>" + s.first_name + "</td>";
+        html += "<td>" + s.last_name + "</td>";
+        html += "<td>" + s.email + "</td>";
+        html += "<td>" + (s.department || "") + "</td>";
+        html += "<td>" + (s.dob ? s.dob.substring(0, 10) : "") + "</td>";
+        html += "<td class='actions'>";
+        html += "<button class='edit-btn' data-id='" + s.id + "'>Edit</button>";
+        html += "<button class='delete-btn' data-id='" + s.id + "'>Delete</button>";
+        html += "</td>";
+
+        tr.innerHTML = html;
+        studentsBody.appendChild(tr);
+      }
+
+      var editButtons = document.getElementsByClassName("edit-btn");
+      for (var j = 0; j < editButtons.length; j++) {
+        editButtons[j].onclick = function () {
+          var id = this.getAttribute("data-id");
+          var s = findStudentById(id);
+          if (s) {
+            fillForm(s);
+          }
+        };
+      }
+
+      var deleteButtons = document.getElementsByClassName("delete-btn");
+      for (var k = 0; k < deleteButtons.length; k++) {
+        deleteButtons[k].onclick = function () {
+          var id = this.getAttribute("data-id");
+          deleteStudent(id);
+        };
+      }
+
+      infoText.textContent = "Showing " + list.length + " of " + allStudents.length + " students";
+    }
+
+    function findStudentById(id) {
+      for (var i = 0; i < allStudents.length; i++) {
+        if (allStudents[i].id == id) {
+          return allStudents[i];
+        }
+      }
+      return null;
+    }
+
+    function fillForm(s) {
+      idInput.value = s.id;
+      firstNameInput.value = s.first_name;
+      lastNameInput.value = s.last_name;
+      emailInput.value = s.email;
+      departmentInput.value = s.department || "";
+      dobInput.value = s.dob ? s.dob.substring(0, 10) : "";
+      formTitle.textContent = "Edit Student (" + s.id + ")";
+    }
+
+    resetBtn.onclick = function () {
+      idInput.value = "";
+      firstNameInput.value = "";
+      lastNameInput.value = "";
+      emailInput.value = "";
+      departmentInput.value = "";
+      dobInput.value = "";
+      formTitle.textContent = "Add / Edit Student";
+    };
+
+    form.onsubmit = async function (e) {
+      e.preventDefault();
+
+      var id = idInput.value;
+      var body = {
+        firstName: firstNameInput.value,
+        lastName: lastNameInput.value,
+        email: emailInput.value,
+        department: departmentInput.value,
+        dob: dobInput.value || null
+      };
+
+      var url;
+      var method;
+      if (id) {
+        url = api + "/" + id;
+        method = "PUT";
+      } else {
+        url = api;
+        method = "POST";
+      }
+
+      try {
+        var res = await fetch(url, authReq({
+          method: method,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        }));
+
+        if (!res.ok) {
+          alert("Save failed");
+          return;
+        }
+
+        resetBtn.click();
+        loadStudents();
+      } catch (err) {
+        console.error(err);
+        alert("Save error");
+      }
+    };
+
+    async function deleteStudent(id) {
+      if (!confirm("Delete student ID " + id + "?")) return;
+      try {
+        var res = await fetch(api + "/" + id, authReq({ method: "DELETE" }));
+        if (!res.ok) {
+          alert("Delete failed");
+          return;
+        }
+        loadStudents();
+      } catch (err) {
+        console.error(err);
+        alert("Delete error");
+      }
+    }
+
+    searchInput.oninput = function () {
+      var q = searchInput.value.toLowerCase();
+      if (q === "") {
+        renderStudents(allStudents);
+        return;
+      }
+
+      var filtered = [];
+      for (var i = 0; i < allStudents.length; i++) {
+        var s = allStudents[i];
+        var fn = (s.first_name || "").toLowerCase();
+        var ln = (s.last_name || "").toLowerCase();
+        var dep = (s.department || "").toLowerCase();
+        if (
+          fn.indexOf(q) !== -1 ||
+          ln.indexOf(q) !== -1 ||
+          dep.indexOf(q) !== -1
+        ) {
+          filtered.push(s);
+        }
+      }
+      renderStudents(filtered);
+    };
+
+    logoutBtn.onclick = function () {
+      localStorage.removeItem("jwtToken");
+      window.location.href = "/";
+    };
+
+    loadStudents();
+  </script>
+</body>
+</html>
